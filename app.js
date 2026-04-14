@@ -780,35 +780,49 @@
     el.validation.innerHTML = '<span class="warn">Clipboard blocked — copy from the dialog above, then close.</span>';
   }
 
-  function triggerDownload(blob, filename) {
-    const url = URL.createObjectURL(blob);
+  async function triggerDownload(blob, filename) {
     const a = document.createElement("a");
-    a.href = url;
     a.download = filename;
     a.rel = "noopener";
+
+    // Notion embeds commonly disallow blob: navigations (CSP frame-src blocks blob:).
+    // data: URLs avoid blob: while staying fully client-side.
+    let href = "";
+    if (isProbablyEmbedded()) {
+      const text = await blob.text();
+      const mime = blob.type || "application/octet-stream";
+      href = `data:${mime},${encodeURIComponent(text)}`;
+    } else {
+      href = URL.createObjectURL(blob);
+    }
+
+    a.href = href;
     // Some embedders require the link be in the DOM briefly
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 30_000);
+
+    if (href.startsWith("blob:")) {
+      setTimeout(() => URL.revokeObjectURL(href), 30_000);
+    }
   }
 
-  function downloadTxt() {
+  async function downloadTxt() {
     const site = getDisplaySite().replace(/[^\w.-]+/g, "_");
     const blob = new Blob([getPreviewText()], { type: "text/plain;charset=utf-8" });
     try {
-      triggerDownload(blob, `robots-${site}.txt`);
+      await triggerDownload(blob, `robots-${site}.txt`);
     } catch {
       el.validation.innerHTML =
         '<span class="warn">Download blocked in this embed — open the app in a new tab and try again.</span>';
     }
   }
 
-  function downloadJson() {
+  async function downloadJson() {
     const site = getDisplaySite().replace(/[^\w.-]+/g, "_");
     const blob = new Blob([JSON.stringify(state.model, null, 2)], { type: "application/json;charset=utf-8" });
     try {
-      triggerDownload(blob, `robots-${site}.json`);
+      await triggerDownload(blob, `robots-${site}.json`);
     } catch {
       el.validation.innerHTML =
         '<span class="warn">Download blocked in this embed — open the app in a new tab and try again.</span>';

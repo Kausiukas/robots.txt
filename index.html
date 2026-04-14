@@ -17,7 +17,7 @@
     Use <strong>Live</strong> mode and paste content from the browser address bar, hosting panel, or <code>curl</code>.
     For auto-fetch later, serve this UI behind the same origin as a small proxy (e.g. nginx).
     <span class="embed-hint">
-      <strong>Notion embeds:</strong> some browsers block <code>window.prompt</code> / downloads inside iframes. If buttons feel “dead”, open the app in a new tab:
+      <strong>Notion embeds:</strong> some browsers block <code>window.prompt</code>, and Notion’s CSP may block <code>blob:</code> downloads inside iframes. If anything feels “dead”, open the app in a new tab:
       <a id="openNewTab" href="#" target="_blank" rel="noopener noreferrer">Open in new tab</a>.
     </span>
   </aside>
