@@ -1,0 +1,7 @@
+# Snapshot source: https://www.museoreinasofia.es/robots.txt
+# Captured (UTC): 2026-04-14
+
+User-agent: *
+Disallow: /busqueda
+Disallow: /eu/bilaketa
+Allow: /

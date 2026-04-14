@@ -1,0 +1,14 @@
+# Snapshot source: https://www.centrepompidou.fr/robots.txt
+# Captured (UTC): 2026-04-14
+
+User-agent: Twitterbot
+Disallow:
+
+User-Agent: *
+Disallow: /fileadmin/
+Disallow: /typo3temp/
+Disallow: /uploads/
+
+Allow: /fileadmin/_processed_/
+Allow: /fileadmin/user_upload/
+Allow: /typo3temp/assets/

@@ -36,6 +36,15 @@
       <label><input type="radio" name="mode" value="demo" checked /> Demo</label>
       <label><input type="radio" name="mode" value="live" /> Live (paste)</label>
     </fieldset>
+    <fieldset class="router-group">
+      <legend>Benchmarks</legend>
+      <div class="bench-picker">
+        <select id="benchmarkSelect" aria-label="Museum benchmark snapshot">
+          <option value="">—</option>
+        </select>
+        <button type="button" id="btnLoadBenchmark">Load</button>
+      </div>
+    </fieldset>
     <div class="url-note" id="urlNoteWrap" hidden>
       <label>URL reference (optional) <input type="url" id="urlNote" placeholder="https://…/robots.txt" /></label>
     </div>
@@ -315,6 +324,7 @@
   </main>
 
   <script src="demo-data.js"></script>
+  <script src="benchmarks.generated.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

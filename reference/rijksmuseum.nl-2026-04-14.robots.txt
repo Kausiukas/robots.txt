@@ -1,0 +1,9 @@
+# Snapshot source: https://www.rijksmuseum.nl/robots.txt
+# Captured (UTC): 2026-04-14
+
+User-agent: *
+Allow: /
+Disallow: /nl/collectie/zoeken?*
+Disallow: /en/collection/search?*
+
+Sitemap: https://www.rijksmuseum.nl/sitemap.xml

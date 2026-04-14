@@ -1,0 +1,17 @@
+# Snapshot source: https://www.metmuseum.org/robots.txt
+# Captured (UTC): 2026-04-14
+
+# metmuseum.org/ 
+
+user-agent: *
+disallow: /temp
+disallow: /upload
+disallow: /ghidorah
+disallow: /style-guide
+disallow: /style
+disallow: /welcome
+
+user-agent: Pinterest
+Crawl-delay: 1
+
+sitemap: https://www.metmuseum.org/sitemap.xml

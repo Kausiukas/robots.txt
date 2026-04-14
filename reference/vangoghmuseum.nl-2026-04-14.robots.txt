@@ -1,0 +1,5 @@
+# Snapshot source: https://www.vangoghmuseum.nl/robots.txt
+# Captured (UTC): 2026-04-14
+
+User-agent: *
+Allow: /

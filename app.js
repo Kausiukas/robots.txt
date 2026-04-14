@@ -11,6 +11,8 @@
     siteSelect: document.getElementById("siteSelect"),
     btnAddSite: document.getElementById("btnAddSite"),
     btnDeleteSite: document.getElementById("btnDeleteSite"),
+    benchmarkSelect: document.getElementById("benchmarkSelect"),
+    btnLoadBenchmark: document.getElementById("btnLoadBenchmark"),
     urlNoteWrap: document.getElementById("urlNoteWrap"),
     urlNote: document.getElementById("urlNote"),
     statusStrip: document.getElementById("statusStrip"),
@@ -69,6 +71,40 @@
 
   const activeTemplateEl = document.getElementById("activeTemplate");
   const recipesRoot = document.getElementById("recipes");
+
+  function benchmarks() {
+    return Array.isArray(window.MO_ROBOTS_BENCHMARKS) ? window.MO_ROBOTS_BENCHMARKS : [];
+  }
+
+  function renderBenchmarkSelect() {
+    if (!el.benchmarkSelect) return;
+    const cur = el.benchmarkSelect.value;
+    el.benchmarkSelect.innerHTML = '<option value="">—</option>';
+    const items = benchmarks()
+      .slice()
+      .sort((a, b) => String(a.label || a.host).localeCompare(String(b.label || b.host)));
+    for (const b of items) {
+      const opt = document.createElement("option");
+      opt.value = b.id;
+      opt.textContent = b.label || `${b.host} (${b.captured})`;
+      el.benchmarkSelect.appendChild(opt);
+    }
+    if (cur && [...el.benchmarkSelect.options].some((o) => o.value === cur)) el.benchmarkSelect.value = cur;
+  }
+
+  function loadBenchmarkById(id) {
+    if (!id) return;
+    const b = benchmarks().find((x) => x.id === id);
+    if (!b?.text) {
+      el.validation.innerHTML = '<span class="warn">Benchmark not found.</span>';
+      setTimeout(renderValidation, 2000);
+      return;
+    }
+    setModelFromText(b.text);
+    if (el.urlNote) el.urlNote.value = b.source || "";
+    setActiveRecipe("");
+    updateStatus();
+  }
 
   const KNOWN_BOTS = [
     { id: "*", label: "All bots (*)" },
@@ -1216,6 +1252,10 @@
   el.modeRadios().forEach((r) => r.addEventListener("change", onSiteOrModeChange));
   el.btnAddSite.addEventListener("click", addSite);
   el.btnDeleteSite.addEventListener("click", deleteSite);
+  el.btnLoadBenchmark?.addEventListener("click", () => loadBenchmarkById(el.benchmarkSelect?.value || ""));
+  el.benchmarkSelect?.addEventListener("change", () => {
+    // Selecting alone should not mutate state; explicit Load keeps it predictable in embeds.
+  });
 
   el.btnRestoreDemo.addEventListener("click", () => {
     if (isDemoMode()) setModelFromText(demoTextForSite());
@@ -1319,6 +1359,7 @@
   }
 
   renderSitesSelect();
+  renderBenchmarkSelect();
   state.model = newModel();
   state.selectedGroupId = state.model.groups[0].id;
   renderGroupSelect();

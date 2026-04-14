@@ -5,6 +5,7 @@ Static **robots.txt policy editor** with:
 - **Preview** (generated `robots.txt`)
 - **Import/Export** (robots.txt + JSON)
 - **Help / tutorials** with common templates/recipes
+- **Museum benchmarks** (offline snapshots) + a Benchmark picker in the UI
 - **Snapshots + diff** stored in `localStorage`
 
 ## Run locally
@@ -28,6 +29,33 @@ Open the printed URL (e.g. `http://localhost:3000`).
 4. Confirm output in **Preview**.
 5. **Export robots.txt** (or Copy) and deploy it.
 6. Save a **snapshot** before/after changes so you can diff later.
+
+## Museum benchmarks (compare influential sites)
+
+This repo includes **snapshot copies** of several major museum `robots.txt` files under [`reference/`](reference/).
+
+In the UI: **Benchmarks → pick a museum → Load**. This avoids live `fetch()` calls (CSP/CORS safe) and is friendly for Notion embeds.
+
+### Compare two benchmarks (recommended)
+
+1. Load benchmark A → **Save snapshot**
+2. Load benchmark B → **Save snapshot**
+3. Use **Snapshots → Compare** to run a line diff
+
+### Refreshing benchmark data
+
+1. Update the text files in [`reference/`](reference/)
+2. Regenerate the bundled list:
+
+```bash
+node scripts/gen-benchmarks.mjs
+```
+
+This rewrites [`benchmarks.generated.js`](benchmarks.generated.js).
+
+### Note on “British Museum”
+
+`britishmuseum.org` is commonly behind **bot/challenge protections** for automated downloads, so it is **not included** as a reliable snapshot in this repo. The benchmark set includes other major EU/US museums instead.
 
 ## Why paste for “Live”?
 
@@ -63,3 +91,6 @@ When you change templates in the repo, copy content into:
 | `styles.css` | Console styling |
 | `app.js` | Policy model, preview generation, validation, storage, diff |
 | `demo-data.js` | Embedded demo bodies |
+| `reference/*.robots.txt` | Curated benchmark snapshots (source-of-truth text) |
+| `scripts/gen-benchmarks.mjs` | Generates `benchmarks.generated.js` from `reference/` |
+| `benchmarks.generated.js` | Auto-generated benchmark bundle for the browser |

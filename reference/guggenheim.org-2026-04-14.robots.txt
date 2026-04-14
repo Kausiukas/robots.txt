@@ -1,0 +1,8 @@
+# Snapshot source: https://www.guggenheim.org/robots.txt
+# Captured (UTC): 2026-04-14
+
+User-agent: *
+Disallow: /wp-admin/
+Disallow: /wp-login.php
+# Sitemap archive
+Sitemap: https://www.guggenheim.org/wp-sitemap.xml
