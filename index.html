@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>robots.txt editor</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>robots.txt editor</h1>
+    <p class="subtitle">Structured editor + live preview + import/export + history</p>
+  </header>
+
+  <aside class="cors-note" role="note">
+    <strong>Browser CORS:</strong> This page cannot fetch <code>https://mo.lt/robots.txt</code> directly from JavaScript.
+    Use <strong>Live</strong> mode and paste content from the browser address bar, hosting panel, or <code>curl</code>.
+    For auto-fetch later, serve this UI behind the same origin as a small proxy (e.g. nginx).
+  </aside>
+
+  <nav class="router" aria-label="Site and mode">
+    <fieldset class="router-group">
+      <legend>Site</legend>
+      <div class="site-picker">
+        <select id="siteSelect" aria-label="Select site"></select>
+        <button type="button" id="btnAddSite">Add site</button>
+        <button type="button" id="btnDeleteSite" class="danger">Delete</button>
+      </div>
+    </fieldset>
+    <fieldset class="router-group">
+      <legend>Mode</legend>
+      <label><input type="radio" name="mode" value="demo" checked /> Demo</label>
+      <label><input type="radio" name="mode" value="live" /> Live (paste)</label>
+    </fieldset>
+    <div class="url-note" id="urlNoteWrap" hidden>
+      <label>URL reference (optional) <input type="url" id="urlNote" placeholder="https://…/robots.txt" /></label>
+    </div>
+  </nav>
+
+  <div class="status-strip" id="statusStrip" aria-live="polite"></div>
+
+  <section class="help" aria-label="Help and tutorials">
+    <details id="helpWrap">
+      <summary>Help / tutorials (start here)</summary>
+      <div class="help-body">
+        <div class="help-grid">
+          <div class="help-card">
+            <h2>What this app does</h2>
+            <ul>
+              <li><strong>Edit policy</strong> (bots/groups + rules + sitemaps)</li>
+              <li><strong>Generate</strong> the final <code>robots.txt</code> in <strong>Preview</strong></li>
+              <li><strong>Export</strong> (download/copy) and deploy to your site</li>
+              <li><strong>Track changes</strong> with snapshots + diff (saved in your browser)</li>
+            </ul>
+            <p class="help-note">
+              <strong>robots.txt is not security.</strong> It’s a crawler directive for well-behaved bots. It won’t protect private URLs.
+            </p>
+          </div>
+
+          <div class="help-card">
+            <h2>Quick start (2–3 minutes)</h2>
+            <ol>
+              <li><strong>Pick Site</strong> (<code>mo.lt</code>, <code>shop.mo.lt</code>, or Custom) and <strong>Mode</strong> (Demo or Live).</li>
+              <li><strong>Import</strong> your current <code>robots.txt</code> (or start from Demo).</li>
+              <li>In <strong>Policy</strong>, edit groups (User-agents), rules (Allow/Disallow), and Sitemaps.</li>
+              <li>Check the <strong>Preview</strong> output is what you want.</li>
+              <li><strong>Export robots.txt</strong> (or Copy) and deploy it.</li>
+              <li><strong>Save snapshot</strong> so you can compare later.</li>
+            </ol>
+            <p class="help-note">
+              Tip: use <strong>Advanced: raw robots.txt</strong> if you prefer to paste/edit text directly, then “Apply raw → policy”.
+            </p>
+          </div>
+        </div>
+
+        <div class="help-card">
+          <h2>Common recipes</h2>
+          <p class="help-muted">Click “Apply” to insert a safe starter policy. You can tweak after.</p>
+          <div class="active-template" id="activeTemplate" aria-live="polite">Active template: <strong>Custom</strong></div>
+          <div class="recipes" id="recipes">
+            <div class="recipe">
+              <div>
+                <h3>mo.lt baseline (WordPress)</h3>
+                <p>Blocks wp-admin, internal search, and common tracking params. Keeps public pages crawlable.</p>
+              </div>
+              <button type="button" class="primary" data-recipe="mo_lt_baseline">Apply</button>
+            </div>
+            <div class="recipe">
+              <div>
+                <h3>Block AI scrapers (keep search engines)</h3>
+                <p>Adds groups that Disallow <code>/</code> for GPTBot/Claude/Perplexity/Extended.</p>
+              </div>
+              <button type="button" data-recipe="block_ai_scrapers">Apply</button>
+            </div>
+            <div class="recipe">
+              <div>
+                <h3>Block SEO tools</h3>
+                <p>Adds groups for Ahrefs/Semrush/MJ12/Dotbot/BLEXBot with <code>Disallow: /</code>.</p>
+              </div>
+              <button type="button" data-recipe="block_seo_tools">Apply</button>
+            </div>
+            <div class="recipe">
+              <div>
+                <h3>Temporarily block all bots</h3>
+                <p>Sets <code>User-agent: *</code> to <code>Disallow: /</code>. Use carefully and remove when done.</p>
+              </div>
+              <button type="button" class="danger" data-recipe="block_all">Apply</button>
+            </div>
+            <div class="recipe">
+              <div>
+                <h3>Add sitemap</h3>
+                <p>Inserts the typical sitemap URL for the selected site (you can edit after).</p>
+              </div>
+              <button type="button" data-recipe="add_sitemap">Apply</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="help-grid">
+          <div class="help-card">
+            <h2>Gotchas / best practices</h2>
+            <ul>
+              <li><strong>Noindex vs Disallow:</strong> if you Disallow a page, Google may not crawl it to see a <code>noindex</code> meta tag.</li>
+              <li><strong>Size limit:</strong> Google ignores robots.txt after ~500KB.</li>
+              <li><strong>Don’t block assets you need indexed pages to render.</strong></li>
+              <li><strong>Shopify:</strong> don’t overwrite the whole file; extend <code>templates/robots.txt.liquid</code>.</li>
+              <li><strong>CORS:</strong> “Live” mode requires paste because the browser can’t fetch most robots.txt cross-origin.</li>
+            </ul>
+          </div>
+
+          <div class="help-card">
+            <h2>Deploy notes</h2>
+            <ul>
+              <li><strong>mo.lt (WordPress + Yoast):</strong> export Preview as <code>robots.txt</code> and upload to site root (or via Yoast if your setup supports it).</li>
+              <li><strong>shop.mo.lt (Shopify):</strong> go to <em>Online Store → Themes → Edit code</em> and edit <code>templates/robots.txt.liquid</code> (append rules into the first <code>User-agent: *</code> group).</li>
+            </ul>
+            <p class="help-note">
+              After publishing, run the verification checklist below.
+            </p>
+          </div>
+        </div>
+
+        <div class="help-card">
+          <h2>Verification checklist (post-deploy)</h2>
+          <ul>
+            <li><strong>GET</strong> your robots URL returns <strong>200</strong> and <strong>text/plain</strong>.</li>
+            <li><strong>Google Search Console</strong> → Settings → <strong>robots.txt</strong> shows no critical errors.</li>
+            <li>URL Inspection: a key public page is <strong>not blocked</strong>.</li>
+            <li>URL Inspection: internal search / cart / checkout (as applicable) are <strong>blocked</strong> if intended.</li>
+          </ul>
+        </div>
+      </div>
+    </details>
+  </section>
+
+  <main class="layout">
+    <section class="panel policy-panel" aria-label="Policy editor">
+      <div class="panel-head">
+        <h2>Policy</h2>
+        <div class="actions">
+          <button type="button" id="btnRestoreDemo">Restore demo</button>
+          <button type="button" id="btnImport">Import</button>
+          <button type="button" id="btnExportTxt">Export robots.txt</button>
+          <button type="button" id="btnExportJson">Export JSON</button>
+          <button type="button" id="btnCopy">Copy robots.txt</button>
+          <button type="button" id="btnSaveTemplate">Save template</button>
+          <button type="button" id="btnClearTemplate" class="danger">Clear template</button>
+          <button type="button" id="btnSaveSnap" class="primary">Save snapshot</button>
+        </div>
+      </div>
+
+      <div class="policy-body">
+        <div class="policy-row">
+          <div class="field">
+            <label for="botSelect">Bot / group</label>
+            <div class="field-inline">
+              <select id="botSelect" aria-label="Select bot group"></select>
+              <button type="button" id="btnAddGroup">Add group</button>
+              <button type="button" id="btnDeleteGroup" class="danger">Delete</button>
+            </div>
+            <p class="hint">A “group” is one or more <code>User-agent</code> lines with shared rules.</p>
+          </div>
+        </div>
+
+        <div class="policy-grid">
+          <div class="card">
+            <h3>User-agents</h3>
+            <div class="field">
+              <label for="groupUserAgents">User-agent lines (one per line)</label>
+              <textarea id="groupUserAgents" rows="6" spellcheck="false" aria-label="User agent list"></textarea>
+              <div class="field-actions">
+                <button type="button" id="btnAddKnownBot">Add known bot…</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="groupPreset">Permission preset</label>
+              <select id="groupPreset">
+                <option value="custom">Custom</option>
+                <option value="allow_all">Allow all</option>
+                <option value="block_all">Block all</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="crawlDelay">Crawl-delay (optional)</label>
+              <input id="crawlDelay" type="number" min="0" step="1" placeholder="e.g. 10" />
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Rules</h3>
+            <div class="rules-toolbar">
+              <button type="button" id="btnAddAllow">Add Allow</button>
+              <button type="button" id="btnAddDisallow">Add Disallow</button>
+              <button type="button" id="btnClearRules" class="danger">Clear rules</button>
+            </div>
+            <div class="rules-list" id="rulesList" aria-label="Rules list"></div>
+          </div>
+
+          <div class="card">
+            <h3>Sitemaps</h3>
+            <div class="field">
+              <label for="sitemaps">Sitemap URLs (one per line)</label>
+              <textarea id="sitemaps" rows="6" spellcheck="false" aria-label="Sitemap list"></textarea>
+            </div>
+            <div class="field">
+              <label><input type="checkbox" id="includeRawExtras" checked /> Preserve unknown directives on import</label>
+              <p class="hint">If a directive isn’t modeled, it will be kept as raw lines so you don’t lose information.</p>
+            </div>
+          </div>
+        </div>
+
+        <details class="advanced" id="advancedWrap">
+          <summary>Advanced: raw robots.txt</summary>
+          <div class="editor-wrap">
+            <div class="gutter" id="gutter" aria-hidden="true"></div>
+            <textarea id="editor" spellcheck="false" wrap="off" aria-label="robots.txt raw content"></textarea>
+          </div>
+          <div class="advanced-actions">
+            <button type="button" id="btnApplyRaw">Apply raw → policy</button>
+            <button type="button" id="btnResetRawFromPolicy">Reset raw from policy</button>
+            <button type="button" id="btnClearRaw" class="danger">Clear raw</button>
+          </div>
+        </details>
+      </div>
+
+      <div class="validation" id="validation" role="status"></div>
+    </section>
+
+    <section class="panel preview-panel" aria-label="Live preview">
+      <div class="panel-head">
+        <h2>Preview</h2>
+        <div class="actions">
+          <button type="button" id="btnCopyPreview">Copy</button>
+          <button type="button" id="btnDownloadPreview">Download .txt</button>
+        </div>
+      </div>
+      <pre class="preview" id="preview" aria-label="Generated robots.txt preview"></pre>
+      <div class="hint preview-hint">This is the generated file. Export uses this output.</div>
+
+      <details class="ai" id="aiWrap">
+        <summary>AI assistant (optional)</summary>
+        <div class="ai-body">
+          <div class="ai-config">
+            <label>Provider
+              <select id="aiProvider">
+                <option value="gemini">Google AI Studio (Gemini)</option>
+                <option value="openai">OpenAI</option>
+                <option value="anthropic">Anthropic (Claude)</option>
+              </select>
+            </label>
+            <label>API key
+              <input id="aiKey" type="password" placeholder="Paste your key (stored in session only)" />
+            </label>
+            <label>Model
+              <input id="aiModel" type="text" placeholder="e.g. gemini-2.0-flash / gpt-4o-mini / claude-3-5-sonnet-latest" />
+            </label>
+            <label class="ai-inline"><input type="checkbox" id="aiIncludeContext" checked /> Include robots.txt context</label>
+            <button type="button" id="aiClear" class="danger">Clear chat</button>
+          </div>
+
+          <div class="ai-chat" aria-label="AI chat">
+            <div class="ai-messages" id="aiMessages" aria-live="polite"></div>
+            <div class="ai-input">
+              <textarea id="aiPrompt" rows="3" placeholder="Ask: 'Block GPTBot but allow Googlebot'"></textarea>
+              <div class="ai-actions">
+                <button type="button" id="aiSend" class="primary">Send</button>
+              </div>
+              <p class="hint">Note: direct browser calls to AI APIs may be blocked by CORS on some providers. If so, run this page behind your own same-origin proxy.</p>
+            </div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section class="panel side-panel" aria-label="History and diff">
+      <div class="panel-head">
+        <h2>Snapshots</h2>
+        <button type="button" id="btnRefreshSnaps">Refresh list</button>
+      </div>
+      <p class="hint">Max 20 snapshots per site. Stored in <code>localStorage</code>.</p>
+      <ul class="snap-list" id="snapList"></ul>
+
+      <div class="diff-controls">
+        <h3>Compare</h3>
+        <label>A <select id="diffA"><option value="">—</option></select></label>
+        <label>B <select id="diffB"><option value="">—</option></select></label>
+        <button type="button" id="btnDiff">Run diff</button>
+      </div>
+      <pre class="diff-out" id="diffOut" hidden></pre>
+    </section>
+  </main>
+
+  <script src="demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
