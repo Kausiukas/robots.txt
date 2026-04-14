@@ -128,6 +128,90 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
+  function isProbablyEmbedded() {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Lightweight modal prompts (Notion/iframes often block window.prompt).
+   * Returns Promise<string|null>
+   */
+  function openTextModal({ title, value, multiline }) {
+    return new Promise((resolve) => {
+      const overlay = document.createElement("div");
+      overlay.className = "modal-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+
+      const modal = document.createElement("div");
+      modal.className = "modal";
+
+      const head = document.createElement("div");
+      head.className = "modal-head";
+      const h = document.createElement("h3");
+      h.textContent = title;
+      const closeBtn = document.createElement("button");
+      closeBtn.type = "button";
+      closeBtn.textContent = "Close";
+      closeBtn.addEventListener("click", () => cleanup(null));
+      head.appendChild(h);
+      head.appendChild(closeBtn);
+
+      const body = document.createElement("div");
+      body.className = "modal-body";
+      const ta = document.createElement(multiline ? "textarea" : "input");
+      if (!multiline) {
+        ta.type = "text";
+      }
+      ta.value = value ?? "";
+      body.appendChild(ta);
+
+      const actions = document.createElement("div");
+      actions.className = "modal-actions";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.textContent = "Cancel";
+      cancel.addEventListener("click", () => cleanup(null));
+      const ok = document.createElement("button");
+      ok.type = "button";
+      ok.className = "primary";
+      ok.textContent = "OK";
+      ok.addEventListener("click", () => cleanup(ta.value));
+      actions.appendChild(cancel);
+      actions.appendChild(ok);
+
+      modal.appendChild(head);
+      modal.appendChild(body);
+      modal.appendChild(actions);
+      overlay.appendChild(modal);
+      document.body.appendChild(overlay);
+
+      function cleanup(result) {
+        overlay.removeEventListener("click", onOverlayClick);
+        window.removeEventListener("keydown", onKey);
+        overlay.remove();
+        resolve(result);
+      }
+
+      function onOverlayClick(e) {
+        if (e.target === overlay) cleanup(null);
+      }
+
+      function onKey(e) {
+        if (e.key === "Escape") cleanup(null);
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && multiline) cleanup(ta.value);
+      }
+
+      overlay.addEventListener("click", onOverlayClick);
+      window.addEventListener("keydown", onKey);
+      setTimeout(() => ta.focus(), 0);
+    });
+  }
+
   function normalizeNewlines(s) {
     return String(s || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   }
@@ -676,37 +760,68 @@
   // actions
   async function copyTxt(text) {
     try {
-      await navigator.clipboard.writeText(text);
-      el.validation.innerHTML = '<span class="ok">Copied to clipboard.</span>';
-      setTimeout(renderValidation, 2000);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        el.validation.innerHTML = '<span class="ok">Copied to clipboard.</span>';
+        setTimeout(renderValidation, 2000);
+        return;
+      }
     } catch {
-      el.validation.innerHTML = '<span class="warn">Copy failed — select text manually.</span>';
+      // fall through
     }
+
+    // Fallback for restrictive embeds: show selectable text in a modal
+    const picked = await openTextModal({
+      title: "Copy manually (clipboard blocked in this embed)",
+      value: text,
+      multiline: true,
+    });
+    if (picked === null) return;
+    el.validation.innerHTML = '<span class="warn">Clipboard blocked — copy from the dialog above, then close.</span>';
+  }
+
+  function triggerDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.rel = "noopener";
+    // Some embedders require the link be in the DOM briefly
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
   }
 
   function downloadTxt() {
     const site = getDisplaySite().replace(/[^\w.-]+/g, "_");
     const blob = new Blob([getPreviewText()], { type: "text/plain;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `robots-${site}.txt`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      triggerDownload(blob, `robots-${site}.txt`);
+    } catch {
+      el.validation.innerHTML =
+        '<span class="warn">Download blocked in this embed — open the app in a new tab and try again.</span>';
+    }
   }
 
   function downloadJson() {
     const site = getDisplaySite().replace(/[^\w.-]+/g, "_");
     const blob = new Blob([JSON.stringify(state.model, null, 2)], { type: "application/json;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `robots-${site}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    try {
+      triggerDownload(blob, `robots-${site}.json`);
+    } catch {
+      el.validation.innerHTML =
+        '<span class="warn">Download blocked in this embed — open the app in a new tab and try again.</span>';
+    }
   }
 
-  function promptImport() {
+  async function promptImport() {
     const current = getPreviewText();
-    const pasted = window.prompt("Paste robots.txt (or JSON model) to import:", current.slice(0, 20000));
+    const pasted = await openTextModal({
+      title: "Import robots.txt (or JSON model)",
+      value: current.slice(0, 20000),
+      multiline: true,
+    });
     if (pasted === null) return;
     const s = normalizeNewlines(pasted);
     try {
@@ -772,9 +887,13 @@
     return false;
   }
 
-  function addSite() {
-    const label = window.prompt("New site label (e.g. blog.mo.lt):");
-    if (!label) return;
+  async function addSite() {
+    const label = await openTextModal({
+      title: "Add site",
+      value: "",
+      multiline: false,
+    });
+    if (label === null) return;
     const key = label.trim();
     if (!key) return;
     const sites = loadSites();
@@ -836,13 +955,17 @@
     syncPreviewAndRaw();
   }
 
-  function addKnownBot() {
+  async function addKnownBot() {
     const g = getSelectedGroup();
     if (!g) return;
     const menu = KNOWN_BOTS.map((b, i) => `${i + 1}. ${b.id}`).join("\n");
-    const pick = window.prompt(`Choose a known bot by number:\n\n${menu}\n\nEnter number:`);
-    if (!pick) return;
-    const n = Number(pick.trim());
+    const pick = await openTextModal({
+      title: "Add known bot (enter number)",
+      value: "",
+      multiline: false,
+    });
+    if (pick === null) return;
+    const n = Number(String(pick).trim());
     if (!Number.isFinite(n) || n < 1 || n > KNOWN_BOTS.length) return;
     g.userAgents = dedupeTrim([...(g.userAgents || []), KNOWN_BOTS[n - 1].id]);
     renderGroupSelect();
@@ -1176,6 +1299,11 @@
   }
 
   // boot
+  const openNewTab = document.getElementById("openNewTab");
+  if (openNewTab) {
+    openNewTab.href = window.location.href;
+  }
+
   renderSitesSelect();
   state.model = newModel();
   state.selectedGroupId = state.model.groups[0].id;
